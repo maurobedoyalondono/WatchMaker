@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WatchMaker - Build Watches with Code</title>
+    <style>
+        :root {
+            --bg-dark: #0a0a0a;
+            --bg-panel: #1a1a1a;
+            --bg-card: #252525;
+            --border: #333;
+            --text-primary: #fff;
+            --text-secondary: #999;
+            --accent: #ffd700;
+            --success: #4caf50;
+            --warning: #ff9800;
+            --error: #f44336;
+            --glass: rgba(255, 255, 255, 0.05);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .watch-display {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle at center, #1a1a1a 0%, #0a0a0a 100%);
+            position: relative;
+        }
+
+        #watchCanvas, #movementCanvas {
+            border-radius: 50%;
+            box-shadow:
+                0 20px 60px rgba(0, 0, 0, 0.8),
+                0 0 120px rgba(255, 215, 0, 0.1),
+                inset 0 0 30px rgba(0, 0, 0, 0.3);
+            background: #000;
+        }
+
+        .control-panel {
+            width: 400px;
+            background: var(--bg-panel);
+            border-left: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            padding: 20px;
+            background: var(--bg-card);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .panel-header h1 {
+            font-size: 24px;
+            margin-bottom: 10px;
+            background: linear-gradient(135deg, var(--accent), #fff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .panel-tabs {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .tab-button {
+            padding: 8px 16px;
+            background: var(--glass);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .tab-button:hover {
+            background: rgba(255, 215, 0, 0.1);
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .tab-button.active {
+            background: var(--accent);
+            color: var(--bg-dark);
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .control-section {
+            margin-bottom: 25px;
+        }
+
+        .control-section h3 {
+            font-size: 14px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 15px;
+            letter-spacing: 1px;
+        }
+
+        .measurements {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .measurement-card {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            transition: all 0.3s;
+        }
+
+        .measurement-card:hover {
+            border-color: var(--accent);
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 215, 0, 0.1);
+        }
+
+        .measurement-label {
+            font-size: 11px;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            margin-bottom: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .measurement-value {
+            font-size: 24px;
+            font-weight: 300;
+            color: var(--text-primary);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .measurement-value.good {
+            color: var(--success);
+        }
+
+        .measurement-value.warning {
+            color: var(--warning);
+        }
+
+        .measurement-value.error {
+            color: var(--error);
+        }
+
+        .speed-control {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .speed-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .speed-button {
+            flex: 1;
+            padding: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.2s;
+            font-size: 14px;
+        }
+
+        .speed-button:hover {
+            background: rgba(255, 215, 0, 0.1);
+            color: var(--text-primary);
+            transform: translateY(-1px);
+        }
+
+        .speed-button.active {
+            background: var(--accent);
+            color: var(--bg-dark);
+            border-color: var(--accent);
+        }
+
+        .samples-section {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+        }
+
+        .sample-button {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 10px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            cursor: pointer;
+            border-radius: 6px;
+            transition: all 0.3s;
+            text-align: left;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sample-button:hover {
+            background: rgba(255, 215, 0, 0.1);
+            border-color: var(--accent);
+            transform: translateX(5px);
+        }
+
+        .sample-label {
+            font-size: 14px;
+        }
+
+        .sample-type {
+            font-size: 11px;
+            color: var(--text-secondary);
+            background: var(--bg-panel);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .timing-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .timing-button {
+            flex: 1;
+            padding: 12px;
+            background: linear-gradient(135deg, var(--accent), #ffa500);
+            border: none;
+            color: var(--bg-dark);
+            cursor: pointer;
+            border-radius: 6px;
+            font-weight: 600;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .timing-button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 215, 0, 0.3);
+        }
+
+        .timing-button:active {
+            transform: translateY(0);
+        }
+
+        .timing-result {
+            background: var(--glass);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .timing-result.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .console {
+            background: #000;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 15px;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .console-entry {
+            margin-bottom: 5px;
+            padding: 5px;
+            border-radius: 4px;
+        }
+
+        .console-entry.info {
+            color: var(--text-secondary);
+        }
+
+        .console-entry.success {
+            color: var(--success);
+            background: rgba(76, 175, 80, 0.1);
+        }
+
+        .console-entry.error {
+            color: var(--error);
+            background: rgba(244, 67, 54, 0.1);
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .loading-spinner {
+            width: 60px;
+            height: 60px;
+            border: 3px solid var(--border);
+            border-top: 3px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-dark);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="watch-display">
+            <div style="display: flex; flex-direction: column; gap: 20px; align-items: center;">
+                <canvas id="watchCanvas" width="400" height="400"></canvas>
+                <div style="position: relative;">
+                    <canvas id="movementCanvas" width="400" height="400"></canvas>
+                    <div id="movement-labels" style="position: absolute; top: 0; left: 0; width: 400px; height: 400px; pointer-events: none;">
+                        <!-- Labels will be added dynamically -->
+                    </div>
+                </div>
+            </div>
+            <div class="loading" id="loading">
+                <div class="loading-spinner"></div>
+                <div>Initializing WatchMaker...</div>
+            </div>
+        </div>
+
+        <div class="control-panel">
+            <div class="panel-header">
+                <h1>WatchMaker</h1>
+                <div class="panel-tabs">
+                    <button class="tab-button active" data-tab="monitor">Monitor</button>
+                    <button class="tab-button" data-tab="samples">Samples</button>
+                    <button class="tab-button" data-tab="adjust">Adjust</button>
+                </div>
+            </div>
+
+            <div class="panel-content">
+                <div id="monitor-tab" class="tab-content">
+                    <div class="control-section">
+                        <h3>Measurements</h3>
+                        <div class="measurements">
+                            <div class="measurement-card">
+                                <div class="measurement-label">Rate</div>
+                                <div class="measurement-value" id="rate">+0.0 s/d</div>
+                            </div>
+                            <div class="measurement-card">
+                                <div class="measurement-label">Amplitude</div>
+                                <div class="measurement-value" id="amplitude">280°</div>
+                            </div>
+                            <div class="measurement-card">
+                                <div class="measurement-label">Beat Error</div>
+                                <div class="measurement-value" id="beat-error">0.0 ms</div>
+                            </div>
+                            <div class="measurement-card">
+                                <div class="measurement-label">Power Reserve</div>
+                                <div class="measurement-value" id="power-reserve">42h</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-section">
+                        <h3>Simulation Control</h3>
+                        <div class="speed-control">
+                            <div class="speed-buttons" style="margin-bottom: 10px;">
+                                <button class="timing-button" id="play-watch" style="flex: 1; margin-right: 5px;">▶ Play</button>
+                                <button class="timing-button" id="pause-watch" style="flex: 1; margin-left: 5px;">⏸ Pause</button>
+                            </div>
+                            <div style="text-align: center; margin: 10px 0; padding: 8px; background: var(--glass); border-radius: 6px;">
+                                <span id="status-indicator" style="color: var(--success);">● Running</span>
+                            </div>
+                            <h3 style="margin-top: 15px;">Speed</h3>
+                            <div class="speed-buttons">
+                                <button class="speed-button" data-speed="0.1">0.1×</button>
+                                <button class="speed-button active" data-speed="1">1×</button>
+                                <button class="speed-button" data-speed="10">10×</button>
+                                <button class="speed-button" data-speed="100">100×</button>
+                                <button class="speed-button" data-speed="1000">1000×</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="control-section">
+                        <h3>Timing Verification</h3>
+                        <div class="timing-controls">
+                            <button class="timing-button" id="start-timing">Start Timer</button>
+                            <button class="timing-button" id="stop-timing" disabled>Stop Timer</button>
+                        </div>
+                        <div class="timing-result" id="timing-result"></div>
+                    </div>
+
+                    <div class="control-section">
+                        <h3>Console</h3>
+                        <div class="console" id="console"></div>
+                    </div>
+                </div>
+
+                <div id="samples-tab" class="tab-content" style="display:none">
+                    <div class="control-section">
+                        <h3>Sample Configurations</h3>
+                        <div class="samples-section">
+                            <button class="sample-button" data-sample="formal">
+                                <span class="sample-label">Formal Dress Watch</span>
+                                <span class="sample-type">Complete</span>
+                            </button>
+                            <button class="sample-button" data-sample="sports">
+                                <span class="sample-label">Sports Chronograph</span>
+                                <span class="sample-type">Complete</span>
+                            </button>
+                            <button class="sample-button" data-sample="basic">
+                                <span class="sample-label">Basic Movement</span>
+                                <span class="sample-type">No Dial</span>
+                            </button>
+                            <button class="sample-button" data-sample="advanced">
+                                <span class="sample-label">Date Complication</span>
+                                <span class="sample-type">Advanced</span>
+                            </button>
+                            <button class="sample-button" data-sample="starter">
+                                <span class="sample-label">Minimal Starter</span>
+                                <span class="sample-type">Template</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="adjust-tab" class="tab-content" style="display:none">
+                    <div class="control-section">
+                        <h3>Fine Adjustment</h3>
+                        <div id="adjustments"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="./app/main2.js"></script>
+</body>
+</html>
